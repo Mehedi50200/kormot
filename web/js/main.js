@@ -45,7 +45,7 @@ function initCursor() {
     requestAnimationFrame(render);
   })();
 
-  const hoverTargets = "a, button, [data-magnetic], [data-tilt], .product, .service, .step, .quote, .case__link";
+  const hoverTargets = "a, button, [data-magnetic], [data-tilt], .product, .service, .step, .quote, .case__link, .case__device";
   document.addEventListener("pointerover", (e) => {
     if (e.target.closest(hoverTargets)) cursor.classList.add("is-hover");
   });
@@ -395,28 +395,129 @@ function initThemeAndLang() {
    ========================================================= */
 const workSlides = { setActive() {} };
 
+function shotLabel(n, total) {
+  return t("work.shot").replace("{n}", String(n)).replace("{total}", String(total));
+}
+
 function initWorkSlides() {
   const glasses = $$("[data-work-slides]");
   if (!glasses.length) return;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const interval = 3800;
   const controllers = [];
+  const dotsHost = $("[data-work-dots]");
+  const device = $(".case__device");
+  let activeGlass = 0;
+  const glassPill = document.createElement("span");
+  glassPill.className = "work__dot-pill";
+  glassPill.setAttribute("aria-hidden", "true");
+  const pillW = 18;
+  let shownCount = 0;
+  let shownIndex = 0;
+  let glassTimer = 0;
+
+  const dotCenters = () => {
+    if (!dotsHost) return [];
+    const hostBox = dotsHost.getBoundingClientRect();
+    return $$(".work__dot", dotsHost).map((dot) => {
+      const box = dot.getBoundingClientRect();
+      return box.left - hostBox.left + box.width / 2;
+    });
+  };
+
+  const setPill = (left, width, instant) => {
+    glassPill.style.transition = instant || reduce ? "none" : "";
+    glassPill.style.width = `${width}px`;
+    glassPill.style.transform = `translate(${left}px, -50%)`;
+  };
+
+  const settlePill = (instant) => {
+    if (!dotsHost) return;
+    const centers = dotCenters();
+    const current = controllers[activeGlass];
+    const i = current ? current.index() : 0;
+    if (!centers.length || centers[i] == null) return;
+    window.clearTimeout(glassTimer);
+    setPill(centers[i] - pillW / 2, pillW, instant || reduce);
+    shownIndex = i;
+  };
+
+  const movePill = (from, to) => {
+    const centers = dotCenters();
+    if (reduce || from === to || centers[from] == null || centers[to] == null) {
+      settlePill(true);
+      return;
+    }
+    const fromLeft = centers[from] - pillW / 2;
+    const toLeft = centers[to] - pillW / 2;
+    window.clearTimeout(glassTimer);
+    setPill(Math.min(fromLeft, toLeft), Math.abs(toLeft - fromLeft) + pillW, false);
+    glassTimer = window.setTimeout(() => settlePill(false), 260);
+  };
+
+  const syncDotState = () => {
+    const current = controllers[activeGlass];
+    if (!current || !dotsHost) return;
+    const i = current.index();
+    $$(".work__dot", dotsHost).forEach((btn, k) => {
+      const on = k === i;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-label", shotLabel(k + 1, current.count));
+      if (on) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    });
+  };
+
+  const buildDots = (n) => {
+    dotsHost.replaceChildren(glassPill);
+    for (let k = 0; k < n; k += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "work__dot";
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const current = controllers[activeGlass];
+        if (current) current.go(k);
+      });
+      dotsHost.appendChild(btn);
+    }
+    shownCount = n;
+  };
+
+  const renderDots = (instant) => {
+    if (!dotsHost) return;
+    const current = controllers[activeGlass];
+    if (!current) return;
+    const n = current.count;
+    const i = current.index();
+    const rebuilt = shownCount !== n || !dotsHost.contains(glassPill);
+    if (rebuilt) buildDots(n);
+    syncDotState();
+    if (rebuilt || instant) {
+      shownIndex = i;
+      requestAnimationFrame(() => settlePill(true));
+      return;
+    }
+    const from = shownIndex;
+    shownIndex = i;
+    movePill(from, i);
+  };
+
+  window.addEventListener("resize", () => settlePill(true));
 
   glasses.forEach((glass) => {
     const lights = $$(".case__slide--light", glass);
     const darks = $$(".case__slide--dark", glass);
     const n = Math.min(lights.length, darks.length);
-    if (n < 2) {
-      controllers.push({ play() {}, pause() {} });
-      return;
-    }
     let i = 0;
     let timer = 0;
 
     const show = (idx) => {
+      if (n < 1) return;
       i = (idx + n) % n;
       lights.forEach((el, k) => el.classList.toggle("is-on", k === i));
       darks.forEach((el, k) => el.classList.toggle("is-on", k === i));
+      if (glass.classList.contains("is-on")) renderDots();
     };
 
     const pause = () => {
@@ -425,20 +526,55 @@ function initWorkSlides() {
       timer = 0;
     };
     const play = () => {
-      if (reduce || timer) return;
+      if (reduce || timer || n < 2) return;
       timer = window.setTimeout(() => {
         show(i + 1);
         timer = window.setInterval(() => show(i + 1), interval);
       }, interval);
     };
+    const restart = () => {
+      pause();
+      if (glass.classList.contains("is-on")) play();
+    };
+    const go = (idx) => {
+      show(idx);
+      restart();
+    };
 
-    controllers.push({ play, pause });
+    controllers.push({
+      play,
+      pause,
+      go,
+      next: () => go(i + 1),
+      count: n,
+      index: () => i,
+    });
   });
 
   let visible = false;
   workSlides.setActive = (idx) => {
+    activeGlass = idx;
     controllers.forEach((c, i) => (visible && i === idx ? c.play() : c.pause()));
+    renderDots(true);
   };
+
+  if (device) {
+    device.setAttribute("role", "button");
+    device.setAttribute("tabindex", "0");
+    device.setAttribute("aria-label", t("work.nextShot"));
+    const advance = () => {
+      const current = controllers[activeGlass];
+      if (current) current.next();
+    };
+    device.addEventListener("click", advance);
+    device.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        advance();
+      }
+    });
+  }
+
   const host = document.querySelector(".work__phone") || glasses[0];
   if ("IntersectionObserver" in window && host) {
     const io = new IntersectionObserver((entries) => {
@@ -457,7 +593,6 @@ function initWorkReel() {
   const pin = $("#workPin");
   const glasses = $$("[data-work-slides]");
   const panels = $$("[data-work-panel]");
-  const sectors = $$(".work__sectors .case__sector");
   const ticks = $$("#workTicks li");
   const tickBtns = $$("[data-work-tick]");
   const bar = $("#workBar");
@@ -475,7 +610,6 @@ function initWorkReel() {
     active = idx;
     glasses.forEach((el, i) => el.classList.toggle("is-on", i === active));
     panels.forEach((el, i) => el.classList.toggle("is-on", i === active));
-    sectors.forEach((el, i) => el.classList.toggle("is-on", i === active));
     ticks.forEach((el, i) => el.classList.toggle("is-on", i === active));
     if (phone && products[active]) phone.dataset.product = products[active];
     workSlides.setActive(active);

@@ -439,8 +439,11 @@ ul { list-style: none; }
 }
 .work__phone {
   position: relative;
-  display: grid; place-items: center;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 0.75rem;
   min-height: 0; height: 100%;
+  padding: 0.7rem 0 0.9rem;
   container-type: size;
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -455,16 +458,17 @@ ul { list-style: none; }
 :root[data-theme="light"] .work__phone[data-product="kpp"] { background: radial-gradient(circle at 50% 20%, rgba(90,170,220,0.16), transparent 50%), linear-gradient(180deg, #dceaf0, #f2f6f8); }
 :root[data-theme="light"] .work__phone[data-product="ayahora"] { background: radial-gradient(circle at 50% 20%, rgba(80,160,110,0.14), transparent 50%), linear-gradient(180deg, #dce8dc, #f1f5f1); }
 .case__device {
-  --phone-h: min(92cqh, 680px);
-  --phone-w: calc(var(--phone-h) * 9 / 18.8);
+  cursor: pointer;
+  --phone-h: min(84cqh, 640px);
+  --phone-w: calc(var(--phone-h) * 9 / 19.5);
   --frame: min(var(--phone-w), 78cqw);
   --bezel: max(3px, calc(var(--frame) * 0.015));
   --radius: calc(var(--frame) * 0.12);
   position: relative;
   width: var(--frame);
-  height: calc(var(--frame) * 18.8 / 9);
+  height: calc(var(--frame) * 19.5 / 9);
   max-height: 680px;
-  aspect-ratio: 9 / 18.8;
+  aspect-ratio: 9 / 19.5;
   padding: var(--bezel);
   border-radius: var(--radius);
   background: linear-gradient(155deg, #6a6358 0%, #2c2822 16%, #141210 52%, #3d372f 100%);
@@ -517,17 +521,49 @@ ul { list-style: none; }
   visibility: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .case__slide, .case__glass, .work__panel { transition: none; }
+  .case__slide, .case__glass, .work__panel, .work__dot-pill, .work__dot::before { transition: none; }
 }
-.work__sectors { position: absolute; bottom: 1rem; left: 1rem; z-index: 5; }
-.case__sector {
-  display: none;
-  font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
-  color: #f4f4ef; padding: 0.4em 0.85em; border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 100px; background: rgba(0,0,0,0.42); backdrop-filter: blur(10px);
+.work__dots {
+  position: relative;
+  display: flex; justify-content: center; align-items: center;
+  gap: 0; flex: 0 0 auto; z-index: 6;
 }
-.case__sector.is-on { display: inline-block; }
-:root[data-theme="light"] .case__sector { color: #14141a; background: rgba(255,255,255,0.72); border-color: rgba(18,18,22,0.12); }
+.work__dot-pill {
+  position: absolute;
+  top: 50%; left: 0;
+  z-index: 2;
+  width: 18px; height: 7px;
+  border-radius: 999px;
+  pointer-events: none;
+  background: var(--accent);
+  transform: translate(0, -50%);
+  transition:
+    transform 0.48s var(--ease),
+    width 0.48s var(--ease);
+}
+:root[data-theme="light"] .work__dot-pill { background: var(--accent-strong); }
+.work__dot {
+  position: relative; z-index: 1;
+  appearance: none; border: 0; padding: 0; cursor: pointer;
+  width: 18px; height: 22px; background: transparent;
+  display: grid; place-items: center;
+}
+.work__dot::before {
+  content: "";
+  width: 7px; height: 7px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  transition: background 0.25s var(--ease), transform 0.25s var(--ease);
+}
+.work__dot:hover::before,
+.work__dot:focus-visible::before {
+  background: rgba(255, 255, 255, 0.62);
+  transform: scale(1.12);
+}
+:root[data-theme="light"] .work__dot::before { background: rgba(20, 20, 26, 0.28); }
+:root[data-theme="light"] .work__dot:hover::before,
+:root[data-theme="light"] .work__dot:focus-visible::before {
+  background: rgba(20, 20, 26, 0.5);
+}
 .work__copy { position: relative; min-height: 22rem; }
 .work__panel {
   position: absolute; inset: 0;
@@ -576,7 +612,7 @@ ul { list-style: none; }
 @media (max-width: 860px) {
   .work__pin { min-height: auto; height: auto; padding: 5.2rem var(--gutter) 3.5rem; }
   .work__stage { grid-template-columns: 1fr; gap: 1.4rem; overflow: visible; }
-  .work__phone { min-height: 420px; height: 420px; }
+  .work__phone { min-height: 460px; height: 460px; }
   .case__device {
     --frame: min(48cqw, 190px);
     width: var(--frame);
