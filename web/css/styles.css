@@ -456,15 +456,15 @@ ul { list-style: none; }
 :root[data-theme="light"] .work__phone[data-product="ayahora"] { background: radial-gradient(circle at 50% 20%, rgba(80,160,110,0.14), transparent 50%), linear-gradient(180deg, #dce8dc, #f1f5f1); }
 .case__device {
   --phone-h: min(92cqh, 680px);
-  --phone-w: calc(var(--phone-h) * 9 / 18.8);
+  --phone-w: calc(var(--phone-h) * 9 / 19.5);
   --frame: min(var(--phone-w), 78cqw);
   --bezel: max(3px, calc(var(--frame) * 0.015));
   --radius: calc(var(--frame) * 0.12);
   position: relative;
   width: var(--frame);
-  height: calc(var(--frame) * 18.8 / 9);
+  height: calc(var(--frame) * 19.5 / 9);
   max-height: 680px;
-  aspect-ratio: 9 / 18.8;
+  aspect-ratio: 9 / 19.5;
   padding: var(--bezel);
   border-radius: var(--radius);
   background: linear-gradient(155deg, #6a6358 0%, #2c2822 16%, #141210 52%, #3d372f 100%);
