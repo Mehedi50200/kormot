@@ -3,28 +3,60 @@ name: Web hosting
 on:
   push:
     branches: [prod]
+    paths:
+      - 'web/**'
+      - 'firebase.json'
+      - '.firebaserc'
   pull_request:
     branches: [dev, prod]
+  workflow_dispatch:
+    inputs:
+      deploy_web:
+        description: Deploy web
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check site files
-        run: test -f index.html && test -f css/styles.css && test -f js/main.js
+        with:
+          # Need full history / ability to push tags after prod deploy.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
         with:
           node-version: 22
+      - name: Build site
+        run: node web/build.mjs
+      - name: Check site files
+        run: |
+          test -f web/public/index.html
+          test -f web/public/css/styles.css
+          test -f web/public/js/main.js
+          test -f web/public/js/i18n.js
+          test -f web/public/js/three-hero.js
+          test -f web/VERSION
+          test ! -f web/public/VERSION
+          version="$(tr -d '[:space:]' < web/VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - name: Authenticate to Google Cloud
-        if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
+        if: github.ref == 'refs/heads/prod' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_web))
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - name: Deploy hosting
-        if: github.event_name == 'push' && github.ref == 'refs/heads/prod'
+        id: deploy
+        if: github.ref == 'refs/heads/prod' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy_web))
         run: npx --yes firebase-tools@14 deploy --only hosting:web --non-interactive
+      - name: Tag web release
+        if: success() && steps.deploy.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./scripts/tag-web-release.sh --deployed --push --commit "${GITHUB_SHA}"
