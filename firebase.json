@@ -2,19 +2,8 @@
   "hosting": [
     {
       "target": "web",
-      "public": ".",
-      "ignore": [
-        "firebase.json",
-        ".firebaserc",
-        ".git",
-        ".git/**",
-        ".github",
-        ".github/**",
-        ".gitignore",
-        "README.md",
-        "**/.*",
-        "**/node_modules/**"
-      ],
+      "public": "web/public",
+      "predeploy": "node web/build.mjs",
       "cleanUrls": true,
       "headers": [
         {
@@ -36,5 +25,10 @@
         }
       ]
     }
-  ]
+  ],
+  "emulators": {
+    "hosting": { "port": 5050 },
+    "ui": { "enabled": false },
+    "singleProjectMode": true
+  }
 }

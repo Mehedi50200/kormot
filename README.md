@@ -2,7 +2,7 @@
 
 > **kormot** (Bengali: *hard work*) — a premium landing page for a software studio that builds SaaS products and custom software.
 
-A single-page, Awwwards-style marketing site built with vanilla HTML/CSS/JS, **GSAP** (scroll-triggered storytelling) and **Three.js** (an interactive shader-driven particle hero). No build step required.
+A single-page, Awwwards-style marketing site built with vanilla HTML/CSS/JS, **GSAP** (scroll-triggered storytelling) and **Three.js** (an interactive shader-driven particle hero).
 
 ## Highlights
 
@@ -19,19 +19,25 @@ Hero · Marquee · Intro/value · SaaS products · Custom software services · S
 
 ## Run locally
 
-No dependencies to install — just serve the folder (ES modules require http, not `file://`):
+No dependencies. ES modules require http, not `file://`. Same preview path as the ayahora and kpp sites:
 
 ```bash
-cd kormot
-python3 -m http.server 5173
-# open http://localhost:5173
+node web/build.mjs
+firebase emulators:start --only hosting:web
+# open http://localhost:5050
 ```
 
-Or use any static server (`npx serve`, etc.). Preview the Firebase Hosting target with:
+The emulator serves the last build from `web/public/`, so rebuild after each change. Restart the emulator when Hosting headers in `firebase.json` change.
+
+## Version
+
+The site version lives in `web/VERSION`. Bump it before a release:
 
 ```bash
-firebase emulators:start --only hosting
+./scripts/update-version.sh --web --patch
 ```
+
+`--minor` and `--major` work the same way. The script only edits the file; commit the bump yourself. After a successful Hosting deploy, the matching tag is `web/v<version>`.
 
 ## Deploy
 
@@ -43,9 +49,13 @@ Firebase Hosting target `web` on project `kormot-web`.
 | https://www.kormot.com | Redirects to `kormot.com` |
 | https://kormot-web.web.app | Firebase default URL |
 
+From the repo root, after a local preview, on a commit that is in `origin/prod`:
+
 ```bash
-firebase deploy --only hosting:web
+./scripts/deploy-web.sh
 ```
+
+Firebase `predeploy` builds the site with `node web/build.mjs`. That tags `web/v<version>` and creates the GitHub Release after the deploy. Raw `firebase deploy --only hosting:web` still works but does not tag. The wrapper refuses to deploy unless `HEAD` is in `origin/prod` and web sources are committed, so merge into `prod` and check out `prod` first.
 
 ### Namecheap (`kormot.com`)
 
@@ -65,8 +75,10 @@ Same as ayahora and kpp: feature branches merge into `dev`. `dev` merges into `p
 
 | Branch | Deploys the site? |
 | --- | --- |
-| `dev` | No. Pull requests into `dev` or `prod` only check that the site files exist. |
-| `prod` | Yes. GitHub Actions deploys `hosting:web`. |
+| `dev` | No. Pull requests into `dev` or `prod` only run `node web/build.mjs` and check that the site files exist and that `web/VERSION` is `X.Y.Z`. |
+| `prod` | Yes, only when `web/`, `firebase.json`, or `.firebaserc` changed. A merge that does not touch those files does not deploy. |
+
+Push to `prod` tags and releases via CI only after that Hosting deploy succeeds. The same web version is not tagged twice. To deploy when web files did not change: **Actions → Web hosting → Run workflow**, branch **`prod`**, tick **Deploy web**.
 
 The repo secret `FIREBASE_SERVICE_ACCOUNT` must be a Google service-account JSON key that can deploy Hosting on `kormot-web`. The workflow is [`.github/workflows/web-hosting.yml`](.github/workflows/web-hosting.yml).
 
@@ -74,11 +86,20 @@ The repo secret `FIREBASE_SERVICE_ACCOUNT` must be a Google service-account JSON
 
 ```
 kormot/
-├── index.html        # markup + CDN imports (GSAP UMD, three via importmap)
-├── css/styles.css    # design system + all section styles
-├── js/
-│   ├── main.js       # preloader, cursor, GSAP animations, interactions
-│   └── three-hero.js # Three.js particle hero (custom GLSL shaders)
+├── web/
+│   ├── VERSION         # site version, X.Y.Z
+│   ├── build.mjs       # copies the site into web/public (git-ignored)
+│   ├── index.html      # markup + CDN imports (GSAP UMD, three via importmap)
+│   ├── css/styles.css  # design system + all section styles
+│   ├── js/
+│   │   ├── main.js     # preloader, cursor, GSAP animations, interactions
+│   │   ├── i18n.js
+│   │   └── three-hero.js
+│   └── img/work/       # selected-work captures
+├── scripts/
+│   ├── update-version.sh
+│   ├── deploy-web.sh
+│   └── tag-web-release.sh
 ├── firebase.json
 ├── .firebaserc
 └── README.md
