@@ -408,27 +408,102 @@ function initWorkSlides() {
   const dotsHost = $("[data-work-dots]");
   const device = $(".case__device");
   let activeGlass = 0;
+  const glassPill = document.createElement("span");
+  glassPill.className = "work__dot-pill";
+  glassPill.setAttribute("aria-hidden", "true");
+  const pillW = 18;
+  let shownCount = 0;
+  let shownIndex = 0;
+  let glassTimer = 0;
 
-  const renderDots = () => {
+  const dotCenters = () => {
+    if (!dotsHost) return [];
+    const hostBox = dotsHost.getBoundingClientRect();
+    return $$(".work__dot", dotsHost).map((dot) => {
+      const box = dot.getBoundingClientRect();
+      return box.left - hostBox.left + box.width / 2;
+    });
+  };
+
+  const setPill = (left, width, instant) => {
+    glassPill.style.transition = instant || reduce ? "none" : "";
+    glassPill.style.width = `${width}px`;
+    glassPill.style.transform = `translate(${left}px, -50%)`;
+  };
+
+  const settlePill = (instant) => {
+    if (!dotsHost) return;
+    const centers = dotCenters();
+    const current = controllers[activeGlass];
+    const i = current ? current.index() : 0;
+    if (!centers.length || centers[i] == null) return;
+    window.clearTimeout(glassTimer);
+    setPill(centers[i] - pillW / 2, pillW, instant || reduce);
+    shownIndex = i;
+  };
+
+  const movePill = (from, to) => {
+    const centers = dotCenters();
+    if (reduce || from === to || centers[from] == null || centers[to] == null) {
+      settlePill(true);
+      return;
+    }
+    const fromLeft = centers[from] - pillW / 2;
+    const toLeft = centers[to] - pillW / 2;
+    window.clearTimeout(glassTimer);
+    setPill(Math.min(fromLeft, toLeft), Math.abs(toLeft - fromLeft) + pillW, false);
+    glassTimer = window.setTimeout(() => settlePill(false), 260);
+  };
+
+  const syncDotState = () => {
+    const current = controllers[activeGlass];
+    if (!current || !dotsHost) return;
+    const i = current.index();
+    $$(".work__dot", dotsHost).forEach((btn, k) => {
+      const on = k === i;
+      btn.classList.toggle("is-on", on);
+      btn.setAttribute("aria-label", shotLabel(k + 1, current.count));
+      if (on) btn.setAttribute("aria-current", "true");
+      else btn.removeAttribute("aria-current");
+    });
+  };
+
+  const buildDots = (n) => {
+    dotsHost.replaceChildren(glassPill);
+    for (let k = 0; k < n; k += 1) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "work__dot";
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const current = controllers[activeGlass];
+        if (current) current.go(k);
+      });
+      dotsHost.appendChild(btn);
+    }
+    shownCount = n;
+  };
+
+  const renderDots = (instant) => {
     if (!dotsHost) return;
     const current = controllers[activeGlass];
     if (!current) return;
     const n = current.count;
     const i = current.index();
-    dotsHost.replaceChildren();
-    for (let k = 0; k < n; k += 1) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "work__dot" + (k === i ? " is-on" : "");
-      btn.setAttribute("aria-label", shotLabel(k + 1, n));
-      if (k === i) btn.setAttribute("aria-current", "true");
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        current.go(k);
-      });
-      dotsHost.appendChild(btn);
+    const rebuilt = shownCount !== n || !dotsHost.contains(glassPill);
+    if (rebuilt) buildDots(n);
+    syncDotState();
+    if (rebuilt || instant) {
+      shownIndex = i;
+      requestAnimationFrame(() => settlePill(true));
+      return;
     }
+    const from = shownIndex;
+    shownIndex = i;
+    movePill(from, i);
   };
+
+  window.addEventListener("resize", () => settlePill(true));
 
   glasses.forEach((glass) => {
     const lights = $$(".case__slide--light", glass);
@@ -480,7 +555,7 @@ function initWorkSlides() {
   workSlides.setActive = (idx) => {
     activeGlass = idx;
     controllers.forEach((c, i) => (visible && i === idx ? c.play() : c.pause()));
-    renderDots();
+    renderDots(true);
   };
 
   if (device) {
